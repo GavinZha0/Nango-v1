@@ -1,1 +1,0 @@
-DROP TABLE "tool_risk_override" CASCADE;

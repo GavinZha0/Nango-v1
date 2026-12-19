@@ -1,1 +1,0 @@
-ALTER TABLE "ssh_server" DROP COLUMN "command_approve";

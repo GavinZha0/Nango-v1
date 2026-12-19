@@ -1,1 +1,0 @@
-ALTER TABLE "kb_collection" ADD COLUMN "source" text DEFAULT '' NOT NULL;

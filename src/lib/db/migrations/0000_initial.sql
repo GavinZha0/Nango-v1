@@ -25,6 +25,7 @@ CREATE TABLE "artifact" (
 	"config" jsonb,
 	"source_thread_id" text,
 	"source_outcome_id" text,
+	"source_revision" text,
 	"visibility" text DEFAULT 'private' NOT NULL,
 	"display_order" integer DEFAULT 0 NOT NULL,
 	"workflow_id" uuid,
@@ -65,13 +66,13 @@ CREATE TABLE "builtin_agent" (
 	"credential_id" uuid NOT NULL,
 	"prompt" text,
 	"temperature" text,
-	"max_tokens" integer,
-	"max_steps" integer DEFAULT 20 NOT NULL,
+	"max_steps" integer DEFAULT 30 NOT NULL,
 	"tool_approval_mode" text DEFAULT 'auto' NOT NULL,
 	"memory_enabled" boolean DEFAULT false NOT NULL,
 	"memory_window_size" integer,
 	"enabled" boolean DEFAULT true NOT NULL,
 	"shared_state_enabled" boolean DEFAULT false NOT NULL,
+	"generative_ui_enabled" boolean DEFAULT false NOT NULL,
 	"visibility" text DEFAULT 'private' NOT NULL,
 	"created_by" uuid,
 	"updated_by" uuid,
@@ -90,7 +91,7 @@ CREATE TABLE "builtin_agent_tool" (
 	"builtin_tool" text,
 	"data_source_id" uuid,
 	"ssh_server_id" uuid,
-	"calendar_credential_id" uuid,
+	"kb_collection_id" uuid,
 	"order" integer DEFAULT 0 NOT NULL
 );
 --> statement-breakpoint
@@ -118,7 +119,6 @@ CREATE TABLE "credential" (
 	"metadata" jsonb,
 	"enabled" boolean DEFAULT true NOT NULL,
 	"rest_url" text,
-	"agui_url" text,
 	"created_by" uuid,
 	"updated_by" uuid,
 	"created_at" timestamp with time zone DEFAULT CURRENT_TIMESTAMP NOT NULL,
@@ -200,6 +200,9 @@ CREATE TABLE "entity_run" (
 	"input_params" jsonb,
 	"output_summary" text,
 	"output_artifacts" jsonb,
+	"input_tokens" integer,
+	"output_tokens" integer,
+	"total_tokens" integer,
 	"error_message" text,
 	"error_details" jsonb,
 	"owner_id" uuid NOT NULL,
@@ -271,6 +274,35 @@ CREATE TABLE "eval_suite" (
 	"updated_at" timestamp with time zone DEFAULT CURRENT_TIMESTAMP NOT NULL
 );
 --> statement-breakpoint
+CREATE TABLE "kb_collection" (
+	"id" uuid PRIMARY KEY DEFAULT gen_random_uuid() NOT NULL,
+	"name" text NOT NULL,
+	"description" text,
+	"source" text DEFAULT '' NOT NULL,
+	"enabled" boolean DEFAULT true NOT NULL,
+	"visibility" text DEFAULT 'private' NOT NULL,
+	"created_by" uuid,
+	"updated_by" uuid,
+	"created_at" timestamp with time zone DEFAULT CURRENT_TIMESTAMP NOT NULL,
+	"updated_at" timestamp with time zone DEFAULT CURRENT_TIMESTAMP NOT NULL
+);
+--> statement-breakpoint
+CREATE TABLE "kb_page" (
+	"id" bigint PRIMARY KEY GENERATED ALWAYS AS IDENTITY (sequence name "kb_page_id_seq" INCREMENT BY 1 MINVALUE 1 MAXVALUE 9223372036854775807 START WITH 1 CACHE 1),
+	"collection_id" uuid NOT NULL,
+	"path" text NOT NULL,
+	"description" text,
+	"content" text NOT NULL,
+	"content_type" text DEFAULT 'text/markdown' NOT NULL,
+	"size" integer NOT NULL,
+	"source_ref" text,
+	"created_by" uuid,
+	"updated_by" uuid,
+	"created_at" timestamp with time zone DEFAULT CURRENT_TIMESTAMP NOT NULL,
+	"updated_at" timestamp with time zone DEFAULT CURRENT_TIMESTAMP NOT NULL,
+	CONSTRAINT "kb_page_content_type_check" CHECK ("kb_page"."content_type" IN ('text/markdown', 'text/plain', 'text/csv', 'application/json', 'text/yaml', 'text/xml'))
+);
+--> statement-breakpoint
 CREATE TABLE "login_event" (
 	"id" bigint PRIMARY KEY GENERATED ALWAYS AS IDENTITY (sequence name "login_event_id_seq" INCREMENT BY 1 MINVALUE 1 MAXVALUE 9223372036854775807 START WITH 1 CACHE 1),
 	"user_id" uuid,
@@ -285,11 +317,17 @@ CREATE TABLE "mcp_server" (
 	"id" uuid PRIMARY KEY DEFAULT gen_random_uuid() NOT NULL,
 	"name" text NOT NULL,
 	"description" text,
+	"note" text,
 	"type" text NOT NULL,
-	"url" text NOT NULL,
+	"url" text DEFAULT '' NOT NULL,
 	"headers" jsonb,
 	"credential_id" uuid,
 	"credential_header" text,
+	"command" text,
+	"args" jsonb,
+	"env" jsonb,
+	"cwd" text,
+	"credential_env_name" text,
 	"enabled" boolean DEFAULT true NOT NULL,
 	"tools" jsonb,
 	"server_name" text,
@@ -297,6 +335,11 @@ CREATE TABLE "mcp_server" (
 	"server_title" text,
 	"server_description" text,
 	"server_instructions" text,
+	"protocol_era" text,
+	"protocol_version" text,
+	"server_capabilities" jsonb,
+	"prompts" jsonb,
+	"resources" jsonb,
 	"group" text,
 	"visibility" text DEFAULT 'private' NOT NULL,
 	"created_by" uuid,
@@ -413,8 +456,7 @@ CREATE TABLE "skill" (
 	"description" text,
 	"version" text DEFAULT '1.0.0' NOT NULL,
 	"skill_md" text NOT NULL,
-	"checksum" text,
-	"source" text DEFAULT 'local' NOT NULL,
+	"source" text DEFAULT '' NOT NULL,
 	"enabled" boolean DEFAULT true NOT NULL,
 	"visibility" text DEFAULT 'private' NOT NULL,
 	"created_by" uuid,
@@ -433,8 +475,8 @@ CREATE TABLE "ssh_server" (
 	"known_host_fingerprint" text NOT NULL,
 	"command_allow" jsonb,
 	"command_deny" jsonb DEFAULT '[]'::jsonb NOT NULL,
-	"command_approve" jsonb DEFAULT '[]'::jsonb NOT NULL,
 	"login_shell" boolean DEFAULT true NOT NULL,
+	"sftp_enabled" boolean DEFAULT false NOT NULL,
 	"enabled" boolean DEFAULT true NOT NULL,
 	"visibility" text DEFAULT 'private' NOT NULL,
 	"created_by" uuid,
@@ -443,19 +485,13 @@ CREATE TABLE "ssh_server" (
 	"updated_at" timestamp with time zone DEFAULT CURRENT_TIMESTAMP NOT NULL
 );
 --> statement-breakpoint
-CREATE TABLE "tool_risk_override" (
-	"id" bigint PRIMARY KEY GENERATED ALWAYS AS IDENTITY (sequence name "tool_risk_override_id_seq" INCREMENT BY 1 MINVALUE 1 MAXVALUE 9223372036854775807 START WITH 1 CACHE 1),
-	"source" text NOT NULL,
-	"mcp_server_id" uuid,
-	"tool_name" text NOT NULL,
-	"risk_level" text,
-	"require_approval" text DEFAULT 'inherit' NOT NULL,
-	"headless_allowed" boolean,
-	"enabled" boolean DEFAULT true NOT NULL,
-	"created_by" uuid,
-	"created_at" timestamp with time zone DEFAULT CURRENT_TIMESTAMP NOT NULL,
-	"updated_by" uuid,
-	"updated_at" timestamp with time zone DEFAULT CURRENT_TIMESTAMP NOT NULL
+CREATE TABLE "thread_metadata" (
+	"owner_id" uuid NOT NULL,
+	"thread_id" uuid NOT NULL,
+	"pinned_at" timestamp with time zone,
+	"custom_title" text,
+	"updated_at" timestamp with time zone DEFAULT CURRENT_TIMESTAMP NOT NULL,
+	CONSTRAINT "thread_metadata_owner_id_thread_id_pk" PRIMARY KEY("owner_id","thread_id")
 );
 --> statement-breakpoint
 CREATE TABLE "user" (
@@ -638,7 +674,7 @@ ALTER TABLE "builtin_agent_tool" ADD CONSTRAINT "builtin_agent_tool_mcp_server_i
 ALTER TABLE "builtin_agent_tool" ADD CONSTRAINT "builtin_agent_tool_skill_id_skill_id_fk" FOREIGN KEY ("skill_id") REFERENCES "public"."skill"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "builtin_agent_tool" ADD CONSTRAINT "builtin_agent_tool_data_source_id_data_source_id_fk" FOREIGN KEY ("data_source_id") REFERENCES "public"."data_source"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "builtin_agent_tool" ADD CONSTRAINT "builtin_agent_tool_ssh_server_id_ssh_server_id_fk" FOREIGN KEY ("ssh_server_id") REFERENCES "public"."ssh_server"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
-ALTER TABLE "builtin_agent_tool" ADD CONSTRAINT "builtin_agent_tool_calendar_credential_id_credential_id_fk" FOREIGN KEY ("calendar_credential_id") REFERENCES "public"."credential"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "builtin_agent_tool" ADD CONSTRAINT "builtin_agent_tool_kb_collection_id_kb_collection_id_fk" FOREIGN KEY ("kb_collection_id") REFERENCES "public"."kb_collection"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "config" ADD CONSTRAINT "config_updated_by_user_id_fk" FOREIGN KEY ("updated_by") REFERENCES "public"."user"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "credential" ADD CONSTRAINT "credential_created_by_user_id_fk" FOREIGN KEY ("created_by") REFERENCES "public"."user"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "credential" ADD CONSTRAINT "credential_updated_by_user_id_fk" FOREIGN KEY ("updated_by") REFERENCES "public"."user"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
@@ -650,7 +686,7 @@ ALTER TABLE "data_source" ADD CONSTRAINT "data_source_credential_id_credential_i
 ALTER TABLE "data_source" ADD CONSTRAINT "data_source_created_by_user_id_fk" FOREIGN KEY ("created_by") REFERENCES "public"."user"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "data_source" ADD CONSTRAINT "data_source_updated_by_user_id_fk" FOREIGN KEY ("updated_by") REFERENCES "public"."user"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "entity_run_event" ADD CONSTRAINT "entity_run_event_run_id_entity_run_id_fk" FOREIGN KEY ("run_id") REFERENCES "public"."entity_run"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
-ALTER TABLE "entity_run" ADD CONSTRAINT "entity_run_credential_id_credential_id_fk" FOREIGN KEY ("credential_id") REFERENCES "public"."credential"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "entity_run" ADD CONSTRAINT "entity_run_credential_id_credential_id_fk" FOREIGN KEY ("credential_id") REFERENCES "public"."credential"("id") ON DELETE set null ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "entity_run" ADD CONSTRAINT "entity_run_owner_id_user_id_fk" FOREIGN KEY ("owner_id") REFERENCES "public"."user"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "entity_run" ADD CONSTRAINT "entity_run_created_by_user_id_fk" FOREIGN KEY ("created_by") REFERENCES "public"."user"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "eval_case_result" ADD CONSTRAINT "eval_case_result_run_id_eval_run_id_fk" FOREIGN KEY ("run_id") REFERENCES "public"."eval_run"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
@@ -658,10 +694,15 @@ ALTER TABLE "eval_case_result" ADD CONSTRAINT "eval_case_result_case_id_eval_cas
 ALTER TABLE "eval_case" ADD CONSTRAINT "eval_case_suite_id_eval_suite_id_fk" FOREIGN KEY ("suite_id") REFERENCES "public"."eval_suite"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "eval_case" ADD CONSTRAINT "eval_case_created_by_user_id_fk" FOREIGN KEY ("created_by") REFERENCES "public"."user"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "eval_run" ADD CONSTRAINT "eval_run_suite_id_eval_suite_id_fk" FOREIGN KEY ("suite_id") REFERENCES "public"."eval_suite"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
-ALTER TABLE "eval_suite" ADD CONSTRAINT "eval_suite_credential_id_credential_id_fk" FOREIGN KEY ("credential_id") REFERENCES "public"."credential"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "eval_suite" ADD CONSTRAINT "eval_suite_credential_id_credential_id_fk" FOREIGN KEY ("credential_id") REFERENCES "public"."credential"("id") ON DELETE set null ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "eval_suite" ADD CONSTRAINT "eval_suite_evaluator_agent_id_builtin_agent_id_fk" FOREIGN KEY ("evaluator_agent_id") REFERENCES "public"."builtin_agent"("id") ON DELETE set null ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "eval_suite" ADD CONSTRAINT "eval_suite_created_by_user_id_fk" FOREIGN KEY ("created_by") REFERENCES "public"."user"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "eval_suite" ADD CONSTRAINT "eval_suite_updated_by_user_id_fk" FOREIGN KEY ("updated_by") REFERENCES "public"."user"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "kb_collection" ADD CONSTRAINT "kb_collection_created_by_user_id_fk" FOREIGN KEY ("created_by") REFERENCES "public"."user"("id") ON DELETE set null ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "kb_collection" ADD CONSTRAINT "kb_collection_updated_by_user_id_fk" FOREIGN KEY ("updated_by") REFERENCES "public"."user"("id") ON DELETE set null ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "kb_page" ADD CONSTRAINT "kb_page_collection_id_kb_collection_id_fk" FOREIGN KEY ("collection_id") REFERENCES "public"."kb_collection"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "kb_page" ADD CONSTRAINT "kb_page_created_by_user_id_fk" FOREIGN KEY ("created_by") REFERENCES "public"."user"("id") ON DELETE set null ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "kb_page" ADD CONSTRAINT "kb_page_updated_by_user_id_fk" FOREIGN KEY ("updated_by") REFERENCES "public"."user"("id") ON DELETE set null ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "login_event" ADD CONSTRAINT "login_event_user_id_user_id_fk" FOREIGN KEY ("user_id") REFERENCES "public"."user"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "mcp_server" ADD CONSTRAINT "mcp_server_credential_id_credential_id_fk" FOREIGN KEY ("credential_id") REFERENCES "public"."credential"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "mcp_server" ADD CONSTRAINT "mcp_server_created_by_user_id_fk" FOREIGN KEY ("created_by") REFERENCES "public"."user"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
@@ -671,7 +712,7 @@ ALTER TABLE "safety_policy" ADD CONSTRAINT "safety_policy_created_by_user_id_fk"
 ALTER TABLE "safety_policy" ADD CONSTRAINT "safety_policy_updated_by_user_id_fk" FOREIGN KEY ("updated_by") REFERENCES "public"."user"("id") ON DELETE set null ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "schedule" ADD CONSTRAINT "schedule_owner_id_user_id_fk" FOREIGN KEY ("owner_id") REFERENCES "public"."user"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "schedule" ADD CONSTRAINT "schedule_created_by_user_id_fk" FOREIGN KEY ("created_by") REFERENCES "public"."user"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
-ALTER TABLE "schedule" ADD CONSTRAINT "schedule_credential_id_credential_id_fk" FOREIGN KEY ("credential_id") REFERENCES "public"."credential"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "schedule" ADD CONSTRAINT "schedule_credential_id_credential_id_fk" FOREIGN KEY ("credential_id") REFERENCES "public"."credential"("id") ON DELETE set null ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "session" ADD CONSTRAINT "session_user_id_user_id_fk" FOREIGN KEY ("user_id") REFERENCES "public"."user"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "skill_file" ADD CONSTRAINT "skill_file_skill_id_skill_id_fk" FOREIGN KEY ("skill_id") REFERENCES "public"."skill"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "skill" ADD CONSTRAINT "skill_created_by_user_id_fk" FOREIGN KEY ("created_by") REFERENCES "public"."user"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
@@ -679,9 +720,7 @@ ALTER TABLE "skill" ADD CONSTRAINT "skill_updated_by_user_id_fk" FOREIGN KEY ("u
 ALTER TABLE "ssh_server" ADD CONSTRAINT "ssh_server_credential_id_credential_id_fk" FOREIGN KEY ("credential_id") REFERENCES "public"."credential"("id") ON DELETE restrict ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "ssh_server" ADD CONSTRAINT "ssh_server_created_by_user_id_fk" FOREIGN KEY ("created_by") REFERENCES "public"."user"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "ssh_server" ADD CONSTRAINT "ssh_server_updated_by_user_id_fk" FOREIGN KEY ("updated_by") REFERENCES "public"."user"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
-ALTER TABLE "tool_risk_override" ADD CONSTRAINT "tool_risk_override_mcp_server_id_mcp_server_id_fk" FOREIGN KEY ("mcp_server_id") REFERENCES "public"."mcp_server"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
-ALTER TABLE "tool_risk_override" ADD CONSTRAINT "tool_risk_override_created_by_user_id_fk" FOREIGN KEY ("created_by") REFERENCES "public"."user"("id") ON DELETE set null ON UPDATE no action;--> statement-breakpoint
-ALTER TABLE "tool_risk_override" ADD CONSTRAINT "tool_risk_override_updated_by_user_id_fk" FOREIGN KEY ("updated_by") REFERENCES "public"."user"("id") ON DELETE set null ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "thread_metadata" ADD CONSTRAINT "thread_metadata_owner_id_user_id_fk" FOREIGN KEY ("owner_id") REFERENCES "public"."user"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "user" ADD CONSTRAINT "user_deleted_by_user_id_fk" FOREIGN KEY ("deleted_by") REFERENCES "public"."user"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "verification_case_result" ADD CONSTRAINT "verification_case_result_run_id_verification_run_id_fk" FOREIGN KEY ("run_id") REFERENCES "public"."verification_run"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "verification_case_result" ADD CONSTRAINT "verification_case_result_case_id_verification_case_id_fk" FOREIGN KEY ("case_id") REFERENCES "public"."verification_case"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
@@ -720,7 +759,7 @@ CREATE INDEX "builtin_agent_tool_mcp_tool_idx" ON "builtin_agent_tool" USING btr
 CREATE INDEX "builtin_agent_tool_skill_idx" ON "builtin_agent_tool" USING btree ("skill_id");--> statement-breakpoint
 CREATE INDEX "builtin_agent_tool_data_source_idx" ON "builtin_agent_tool" USING btree ("data_source_id");--> statement-breakpoint
 CREATE INDEX "builtin_agent_tool_ssh_server_idx" ON "builtin_agent_tool" USING btree ("ssh_server_id");--> statement-breakpoint
-CREATE INDEX "builtin_agent_tool_calendar_credential_idx" ON "builtin_agent_tool" USING btree ("calendar_credential_id");--> statement-breakpoint
+CREATE INDEX "builtin_agent_tool_kb_collection_idx" ON "builtin_agent_tool" USING btree ("kb_collection_id");--> statement-breakpoint
 CREATE INDEX "credential_type_idx" ON "credential" USING btree ("type");--> statement-breakpoint
 CREATE INDEX "credential_provider_idx" ON "credential" USING btree ("provider");--> statement-breakpoint
 CREATE INDEX "dashboard_artifact_dashboard_idx" ON "dashboard_artifact" USING btree ("dashboard_id");--> statement-breakpoint
@@ -744,6 +783,8 @@ CREATE INDEX "eval_run_suite_started_idx" ON "eval_run" USING btree ("suite_id",
 CREATE INDEX "eval_run_recovery_idx" ON "eval_run" USING btree ("started_at") WHERE "eval_run"."status" = 'running';--> statement-breakpoint
 CREATE INDEX "eval_suite_agent_idx" ON "eval_suite" USING btree ("agent_id","agent_source");--> statement-breakpoint
 CREATE UNIQUE INDEX "eval_suite_name_unique_idx" ON "eval_suite" USING btree ("agent_id","agent_source","name");--> statement-breakpoint
+CREATE UNIQUE INDEX "kb_collection_name_unique" ON "kb_collection" USING btree ("name");--> statement-breakpoint
+CREATE UNIQUE INDEX "kb_page_collection_path_idx" ON "kb_page" USING btree ("collection_id","path");--> statement-breakpoint
 CREATE INDEX "login_event_user_idx" ON "login_event" USING btree ("user_id","created_at" DESC NULLS LAST);--> statement-breakpoint
 CREATE INDEX "login_event_created_at_idx" ON "login_event" USING btree ("created_at" DESC NULLS LAST);--> statement-breakpoint
 CREATE INDEX "mcp_server_group_idx" ON "mcp_server" USING btree ("group");--> statement-breakpoint
@@ -758,8 +799,7 @@ CREATE UNIQUE INDEX "skill_file_skill_path_idx" ON "skill_file" USING btree ("sk
 CREATE INDEX "skill_file_skill_id_idx" ON "skill_file" USING btree ("skill_id");--> statement-breakpoint
 CREATE UNIQUE INDEX "ssh_server_name_unique" ON "ssh_server" USING btree ("name");--> statement-breakpoint
 CREATE INDEX "ssh_server_credential_idx" ON "ssh_server" USING btree ("credential_id");--> statement-breakpoint
-CREATE UNIQUE INDEX "tool_risk_override_builtin_idx" ON "tool_risk_override" USING btree ("source","tool_name") WHERE "tool_risk_override"."mcp_server_id" IS NULL;--> statement-breakpoint
-CREATE UNIQUE INDEX "tool_risk_override_mcp_idx" ON "tool_risk_override" USING btree ("source","mcp_server_id","tool_name") WHERE "tool_risk_override"."mcp_server_id" IS NOT NULL;--> statement-breakpoint
+CREATE INDEX "thread_metadata_owner_pinned_idx" ON "thread_metadata" USING btree ("owner_id","pinned_at" DESC NULLS LAST) WHERE "thread_metadata"."pinned_at" IS NOT NULL;--> statement-breakpoint
 CREATE UNIQUE INDEX "user_email_active_idx" ON "user" USING btree ("email") WHERE "user"."deleted_at" IS NULL;--> statement-breakpoint
 CREATE INDEX "verification_case_result_run_idx" ON "verification_case_result" USING btree ("run_id");--> statement-breakpoint
 CREATE INDEX "verification_case_result_case_started_idx" ON "verification_case_result" USING btree ("case_id","started_at" DESC NULLS LAST);--> statement-breakpoint

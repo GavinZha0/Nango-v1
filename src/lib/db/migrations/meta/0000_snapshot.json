@@ -1,5 +1,5 @@
 {
-  "id": "361cd3c2-9565-4a17-9e47-d42abfcfa3f5",
+  "id": "2009aa8e-e2cc-4eab-9c69-41e7a54dac0e",
   "prevId": "00000000-0000-0000-0000-000000000000",
   "version": "7",
   "dialect": "postgresql",
@@ -173,6 +173,12 @@
         },
         "source_outcome_id": {
           "name": "source_outcome_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "source_revision": {
+          "name": "source_revision",
           "type": "text",
           "primaryKey": false,
           "notNull": false
@@ -567,18 +573,12 @@
           "primaryKey": false,
           "notNull": false
         },
-        "max_tokens": {
-          "name": "max_tokens",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": false
-        },
         "max_steps": {
           "name": "max_steps",
           "type": "integer",
           "primaryKey": false,
           "notNull": true,
-          "default": 20
+          "default": 30
         },
         "tool_approval_mode": {
           "name": "tool_approval_mode",
@@ -609,6 +609,13 @@
         },
         "shared_state_enabled": {
           "name": "shared_state_enabled",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
+        },
+        "generative_ui_enabled": {
+          "name": "generative_ui_enabled",
           "type": "boolean",
           "primaryKey": false,
           "notNull": true,
@@ -803,8 +810,8 @@
           "primaryKey": false,
           "notNull": false
         },
-        "calendar_credential_id": {
-          "name": "calendar_credential_id",
+        "kb_collection_id": {
+          "name": "kb_collection_id",
           "type": "uuid",
           "primaryKey": false,
           "notNull": false
@@ -914,11 +921,11 @@
           "method": "btree",
           "with": {}
         },
-        "builtin_agent_tool_calendar_credential_idx": {
-          "name": "builtin_agent_tool_calendar_credential_idx",
+        "builtin_agent_tool_kb_collection_idx": {
+          "name": "builtin_agent_tool_kb_collection_idx",
           "columns": [
             {
-              "expression": "calendar_credential_id",
+              "expression": "kb_collection_id",
               "isExpression": false,
               "asc": true,
               "nulls": "last"
@@ -996,12 +1003,12 @@
           "onDelete": "cascade",
           "onUpdate": "no action"
         },
-        "builtin_agent_tool_calendar_credential_id_credential_id_fk": {
-          "name": "builtin_agent_tool_calendar_credential_id_credential_id_fk",
+        "builtin_agent_tool_kb_collection_id_kb_collection_id_fk": {
+          "name": "builtin_agent_tool_kb_collection_id_kb_collection_id_fk",
           "tableFrom": "builtin_agent_tool",
-          "tableTo": "credential",
+          "tableTo": "kb_collection",
           "columnsFrom": [
-            "calendar_credential_id"
+            "kb_collection_id"
           ],
           "columnsTo": [
             "id"
@@ -1171,12 +1178,6 @@
         },
         "rest_url": {
           "name": "rest_url",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "agui_url": {
-          "name": "agui_url",
           "type": "text",
           "primaryKey": false,
           "notNull": false
@@ -1938,6 +1939,24 @@
           "primaryKey": false,
           "notNull": false
         },
+        "input_tokens": {
+          "name": "input_tokens",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "output_tokens": {
+          "name": "output_tokens",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "total_tokens": {
+          "name": "total_tokens",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        },
         "error_message": {
           "name": "error_message",
           "type": "text",
@@ -2125,7 +2144,7 @@
           "columnsTo": [
             "id"
           ],
-          "onDelete": "cascade",
+          "onDelete": "set null",
           "onUpdate": "no action"
         },
         "entity_run_owner_id_user_id_fk": {
@@ -2760,7 +2779,7 @@
           "columnsTo": [
             "id"
           ],
-          "onDelete": "cascade",
+          "onDelete": "set null",
           "onUpdate": "no action"
         },
         "eval_suite_evaluator_agent_id_builtin_agent_id_fk": {
@@ -2807,6 +2826,294 @@
       "uniqueConstraints": {},
       "policies": {},
       "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.kb_collection": {
+      "name": "kb_collection",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "name": {
+          "name": "name",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "description": {
+          "name": "description",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "source": {
+          "name": "source",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "''"
+        },
+        "enabled": {
+          "name": "enabled",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": true
+        },
+        "visibility": {
+          "name": "visibility",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'private'"
+        },
+        "created_by": {
+          "name": "created_by",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "updated_by": {
+          "name": "updated_by",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "CURRENT_TIMESTAMP"
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "CURRENT_TIMESTAMP"
+        }
+      },
+      "indexes": {
+        "kb_collection_name_unique": {
+          "name": "kb_collection_name_unique",
+          "columns": [
+            {
+              "expression": "name",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "kb_collection_created_by_user_id_fk": {
+          "name": "kb_collection_created_by_user_id_fk",
+          "tableFrom": "kb_collection",
+          "tableTo": "user",
+          "columnsFrom": [
+            "created_by"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "set null",
+          "onUpdate": "no action"
+        },
+        "kb_collection_updated_by_user_id_fk": {
+          "name": "kb_collection_updated_by_user_id_fk",
+          "tableFrom": "kb_collection",
+          "tableTo": "user",
+          "columnsFrom": [
+            "updated_by"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "set null",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.kb_page": {
+      "name": "kb_page",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "bigint",
+          "primaryKey": true,
+          "notNull": true,
+          "identity": {
+            "type": "always",
+            "name": "kb_page_id_seq",
+            "schema": "public",
+            "increment": "1",
+            "startWith": "1",
+            "minValue": "1",
+            "maxValue": "9223372036854775807",
+            "cache": "1",
+            "cycle": false
+          }
+        },
+        "collection_id": {
+          "name": "collection_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "path": {
+          "name": "path",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "description": {
+          "name": "description",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "content": {
+          "name": "content",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "content_type": {
+          "name": "content_type",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'text/markdown'"
+        },
+        "size": {
+          "name": "size",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "source_ref": {
+          "name": "source_ref",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "created_by": {
+          "name": "created_by",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "updated_by": {
+          "name": "updated_by",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "CURRENT_TIMESTAMP"
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "CURRENT_TIMESTAMP"
+        }
+      },
+      "indexes": {
+        "kb_page_collection_path_idx": {
+          "name": "kb_page_collection_path_idx",
+          "columns": [
+            {
+              "expression": "collection_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "path",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "kb_page_collection_id_kb_collection_id_fk": {
+          "name": "kb_page_collection_id_kb_collection_id_fk",
+          "tableFrom": "kb_page",
+          "tableTo": "kb_collection",
+          "columnsFrom": [
+            "collection_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "kb_page_created_by_user_id_fk": {
+          "name": "kb_page_created_by_user_id_fk",
+          "tableFrom": "kb_page",
+          "tableTo": "user",
+          "columnsFrom": [
+            "created_by"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "set null",
+          "onUpdate": "no action"
+        },
+        "kb_page_updated_by_user_id_fk": {
+          "name": "kb_page_updated_by_user_id_fk",
+          "tableFrom": "kb_page",
+          "tableTo": "user",
+          "columnsFrom": [
+            "updated_by"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "set null",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "kb_page_content_type_check": {
+          "name": "kb_page_content_type_check",
+          "value": "\"kb_page\".\"content_type\" IN ('text/markdown', 'text/plain', 'text/csv', 'application/json', 'text/yaml', 'text/xml')"
+        }
+      },
       "isRLSEnabled": false
     },
     "public.login_event": {
@@ -2950,6 +3257,12 @@
           "primaryKey": false,
           "notNull": false
         },
+        "note": {
+          "name": "note",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
         "type": {
           "name": "type",
           "type": "text",
@@ -2960,7 +3273,8 @@
           "name": "url",
           "type": "text",
           "primaryKey": false,
-          "notNull": true
+          "notNull": true,
+          "default": "''"
         },
         "headers": {
           "name": "headers",
@@ -2976,6 +3290,36 @@
         },
         "credential_header": {
           "name": "credential_header",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "command": {
+          "name": "command",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "args": {
+          "name": "args",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "env": {
+          "name": "env",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "cwd": {
+          "name": "cwd",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "credential_env_name": {
+          "name": "credential_env_name",
           "type": "text",
           "primaryKey": false,
           "notNull": false
@@ -3020,6 +3364,36 @@
         "server_instructions": {
           "name": "server_instructions",
           "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "protocol_era": {
+          "name": "protocol_era",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "protocol_version": {
+          "name": "protocol_version",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "server_capabilities": {
+          "name": "server_capabilities",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "prompts": {
+          "name": "prompts",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "resources": {
+          "name": "resources",
+          "type": "jsonb",
           "primaryKey": false,
           "notNull": false
         },
@@ -3834,7 +4208,7 @@
           "columnsTo": [
             "id"
           ],
-          "onDelete": "cascade",
+          "onDelete": "set null",
           "onUpdate": "no action"
         }
       },
@@ -4090,18 +4464,12 @@
           "primaryKey": false,
           "notNull": true
         },
-        "checksum": {
-          "name": "checksum",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
         "source": {
           "name": "source",
           "type": "text",
           "primaryKey": false,
           "notNull": true,
-          "default": "'local'"
+          "default": "''"
         },
         "enabled": {
           "name": "enabled",
@@ -4240,19 +4608,19 @@
           "notNull": true,
           "default": "'[]'::jsonb"
         },
-        "command_approve": {
-          "name": "command_approve",
-          "type": "jsonb",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "'[]'::jsonb"
-        },
         "login_shell": {
           "name": "login_shell",
           "type": "boolean",
           "primaryKey": false,
           "notNull": true,
           "default": true
+        },
+        "sftp_enabled": {
+          "name": "sftp_enabled",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
         },
         "enabled": {
           "name": "enabled",
@@ -4374,87 +4742,31 @@
       "checkConstraints": {},
       "isRLSEnabled": false
     },
-    "public.tool_risk_override": {
-      "name": "tool_risk_override",
+    "public.thread_metadata": {
+      "name": "thread_metadata",
       "schema": "",
       "columns": {
-        "id": {
-          "name": "id",
-          "type": "bigint",
-          "primaryKey": true,
-          "notNull": true,
-          "identity": {
-            "type": "always",
-            "name": "tool_risk_override_id_seq",
-            "schema": "public",
-            "increment": "1",
-            "startWith": "1",
-            "minValue": "1",
-            "maxValue": "9223372036854775807",
-            "cache": "1",
-            "cycle": false
-          }
-        },
-        "source": {
-          "name": "source",
-          "type": "text",
+        "owner_id": {
+          "name": "owner_id",
+          "type": "uuid",
           "primaryKey": false,
           "notNull": true
         },
-        "mcp_server_id": {
-          "name": "mcp_server_id",
+        "thread_id": {
+          "name": "thread_id",
           "type": "uuid",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "tool_name": {
-          "name": "tool_name",
-          "type": "text",
           "primaryKey": false,
           "notNull": true
         },
-        "risk_level": {
-          "name": "risk_level",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "require_approval": {
-          "name": "require_approval",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "'inherit'"
-        },
-        "headless_allowed": {
-          "name": "headless_allowed",
-          "type": "boolean",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "enabled": {
-          "name": "enabled",
-          "type": "boolean",
-          "primaryKey": false,
-          "notNull": true,
-          "default": true
-        },
-        "created_by": {
-          "name": "created_by",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "created_at": {
-          "name": "created_at",
+        "pinned_at": {
+          "name": "pinned_at",
           "type": "timestamp with time zone",
           "primaryKey": false,
-          "notNull": true,
-          "default": "CURRENT_TIMESTAMP"
+          "notNull": false
         },
-        "updated_by": {
-          "name": "updated_by",
-          "type": "uuid",
+        "custom_title": {
+          "name": "custom_title",
+          "type": "text",
           "primaryKey": false,
           "notNull": false
         },
@@ -4467,99 +4779,53 @@
         }
       },
       "indexes": {
-        "tool_risk_override_builtin_idx": {
-          "name": "tool_risk_override_builtin_idx",
+        "thread_metadata_owner_pinned_idx": {
+          "name": "thread_metadata_owner_pinned_idx",
           "columns": [
             {
-              "expression": "source",
+              "expression": "owner_id",
               "isExpression": false,
               "asc": true,
               "nulls": "last"
             },
             {
-              "expression": "tool_name",
+              "expression": "pinned_at",
               "isExpression": false,
-              "asc": true,
+              "asc": false,
               "nulls": "last"
             }
           ],
-          "isUnique": true,
-          "where": "\"tool_risk_override\".\"mcp_server_id\" IS NULL",
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
-        "tool_risk_override_mcp_idx": {
-          "name": "tool_risk_override_mcp_idx",
-          "columns": [
-            {
-              "expression": "source",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "mcp_server_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "tool_name",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": true,
-          "where": "\"tool_risk_override\".\"mcp_server_id\" IS NOT NULL",
+          "isUnique": false,
+          "where": "\"thread_metadata\".\"pinned_at\" IS NOT NULL",
           "concurrently": false,
           "method": "btree",
           "with": {}
         }
       },
       "foreignKeys": {
-        "tool_risk_override_mcp_server_id_mcp_server_id_fk": {
-          "name": "tool_risk_override_mcp_server_id_mcp_server_id_fk",
-          "tableFrom": "tool_risk_override",
-          "tableTo": "mcp_server",
+        "thread_metadata_owner_id_user_id_fk": {
+          "name": "thread_metadata_owner_id_user_id_fk",
+          "tableFrom": "thread_metadata",
+          "tableTo": "user",
           "columnsFrom": [
-            "mcp_server_id"
+            "owner_id"
           ],
           "columnsTo": [
             "id"
           ],
           "onDelete": "cascade",
           "onUpdate": "no action"
-        },
-        "tool_risk_override_created_by_user_id_fk": {
-          "name": "tool_risk_override_created_by_user_id_fk",
-          "tableFrom": "tool_risk_override",
-          "tableTo": "user",
-          "columnsFrom": [
-            "created_by"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "set null",
-          "onUpdate": "no action"
-        },
-        "tool_risk_override_updated_by_user_id_fk": {
-          "name": "tool_risk_override_updated_by_user_id_fk",
-          "tableFrom": "tool_risk_override",
-          "tableTo": "user",
-          "columnsFrom": [
-            "updated_by"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "set null",
-          "onUpdate": "no action"
         }
       },
-      "compositePrimaryKeys": {},
+      "compositePrimaryKeys": {
+        "thread_metadata_owner_id_thread_id_pk": {
+          "name": "thread_metadata_owner_id_thread_id_pk",
+          "columns": [
+            "owner_id",
+            "thread_id"
+          ]
+        }
+      },
       "uniqueConstraints": {},
       "policies": {},
       "checkConstraints": {},
