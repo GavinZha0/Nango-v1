@@ -50,7 +50,7 @@
     "@ai-sdk/groq": "^3.0.41",
     "@ai-sdk/openai-compatible": "^2.0.50",
     "@ai-sdk/xai": "^3.0.95",
-    "@base-ui/react": "^1.8.0",
+    "@base-ui/react": "^1.10.0",
     "@copilotkit/core": "^1.93.0",
     "@copilotkit/react-core": "^1.93.0",
     "@copilotkit/runtime": "^1.93.0",
