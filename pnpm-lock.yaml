@@ -365,8 +365,8 @@ importers:
         specifier: ^3.7.1
         version: 3.7.3
       tar:
-        specifier: ^8.1.9
-        version: 8.1.9
+        specifier: ^8.1.12
+        version: 8.1.12
       tw-animate-css:
         specifier: ^1.5.0
         version: 1.5.0
@@ -7937,8 +7937,8 @@ packages:
     resolution: {integrity: sha512-to/OxuCk5DeVONcjjODT7aeoRq5NIPPlfPc0tNML+wLlnf6u5BcJz97Uukv3pT3jzorkFhUevylkAiBr+ZmV2w==}
     engines: {node: '>=18'}
 
-  tar@8.1.9:
-    resolution: {integrity: sha512-Plyss5boVYRxjz6MJKWsEvXdCsIHqIheY/E/ZqbNIbsPhh0IBIvfumnSHzjeZT3tNV3k5+37+YR5sGoFi9ZIBg==}
+  tar@8.1.12:
+    resolution: {integrity: sha512-4XjYPYgLAbjmPxcXv/3CNUO3aNJ17yVhYGbGLlI7ZUnT9BU8Jy24Vs1+6IhLzx3DGPdTom1SNkuvvXblX4CH2w==}
     engines: {node: '>=22'}
 
   temp-file@3.4.0:
@@ -17039,7 +17039,7 @@ snapshots:
       minizlib: 3.1.0
       yallist: 5.0.0
 
-  tar@8.1.9: {}
+  tar@8.1.12: {}
 
   temp-file@3.4.0:
     dependencies:
